@@ -16,14 +16,18 @@ class OpenApiDocumentationIT extends AbstractRabbitIT {
     private TestRestTemplate rest;
 
     @Test
-    void dashboard_shouldDocumentARealExampleAndTheMissingUserIdError() {
+    void dashboard_shouldDocumentARealExampleAndTheMissingTokenError() {
         JsonNode responses = apiDocs().at("/paths/~1v1~1progress~1dashboard/get/responses");
 
         assertThat(responses.at("/200/content/application~1json").toString())
                 .contains("totalSessions").doesNotContain("additionalProp");
-        assertThat(responses.has("400")).isTrue();
+        assertThat(responses.has("401")).isTrue();
+        assertThat(responses.has("400")).as("el userId ya no es un parámetro").isFalse();
+        assertThat(apiDocs().at("/paths/~1v1~1progress~1dashboard/get/parameters").toString())
+                .doesNotContain("userId");
+        assertThat(apiDocs().at("/components/securitySchemes/bearerAuth/scheme").asText()).isEqualTo("bearer");
         assertThat(rest.getForEntity("/v1/progress/dashboard", String.class).getStatusCode().value())
-                .isEqualTo(400);
+                .isEqualTo(401);
     }
 
     @Test
