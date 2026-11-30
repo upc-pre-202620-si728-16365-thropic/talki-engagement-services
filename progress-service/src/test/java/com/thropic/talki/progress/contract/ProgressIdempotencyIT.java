@@ -10,6 +10,7 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpMethod;
 
 import java.io.IOException;
+import java.net.URI;
 import java.time.Duration;
 import java.util.UUID;
 
@@ -89,6 +90,15 @@ class ProgressIdempotencyIT extends AbstractRabbitIT {
         assertThat(rest.exchange("/v1/progress/dashboard", HttpMethod.GET,
                 TestTokens.bearer(TestTokens.signedWithOtherSecret("user-1")), JsonNode.class).getStatusCode().value())
                 .isEqualTo(401);
+    }
+
+    /** Una ruta codificada se enruta igual en Spring MVC; también debe exigir token. */
+    @Test
+    void percentEncodedPath_shouldStillRequireAToken() {
+        URI encoded = URI.create(rest.getRootUri() + "/v1/%70rogress/dashboard");
+        assertThat(rest.getForEntity(encoded, JsonNode.class).getStatusCode().value()).isEqualTo(401);
+        assertThat(rest.getForEntity("/actuator/health", JsonNode.class).getStatusCode().value())
+                .as("el monitoreo sigue público").isEqualTo(200);
     }
 
     private JsonNode dashboard(String userId) {

@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Optional;
 
@@ -76,6 +77,15 @@ class GamificationControllerSecurityTest {
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/v1/gamification/leaderboard")
                         .header("Authorization", "Bearer " + TestTokens.signedWithOtherSecret("42")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    /** Hallazgo de Codex en el PR #5: una ruta codificada no debe saltarse el filtro. */
+    @Test
+    void percentEncodedPath_shouldStillRequireAToken() throws Exception {
+        mvc.perform(get(URI.create("/v1/%67amification/leaderboard")))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get(URI.create("/v1/gamification/streaks/%6De")))
                 .andExpect(status().isUnauthorized());
     }
 
