@@ -2,6 +2,8 @@ package com.thropic.talki.progress.interfaces.rest;
 
 import com.thropic.talki.progress.domain.model.UserProgress;
 import com.thropic.talki.progress.infrastructure.persistence.UserProgressRepository;
+import com.thropic.talki.progress.infrastructure.security.JwtAuthenticationFilter;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -23,8 +25,9 @@ public class ProgressController {
     }
 
     @Operation(summary = "Consultar el resumen de progreso de un estudiante",
-            description = "Un usuario sin evaluaciones recibe el resumen en cero. El userId lo declara quien "
-                    + "llama: el servicio aún no valida el JWT. currentStreak cuenta sesiones, no días.")
+            description = "Devuelve el resumen del estudiante del JWT (claim userId); un userId enviado por "
+                    + "el cliente se ignora. Sin evaluaciones, el resumen está en cero. currentStreak cuenta "
+                    + "sesiones, no días.")
     @ApiResponse(responseCode = "200", description = "Resumen del estudiante",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, examples = @ExampleObject("""
                     {
@@ -35,9 +38,12 @@ public class ProgressController {
                       "bestScore": 87,
                       "currentStreak": 1
                     }""")))
-    @ApiResponse(responseCode = "400", description = "Falta userId", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Sin token, token inválido o vencido",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, examples = @ExampleObject("""
+                    { "code": "UNAUTHENTICATED", "message": "Se requiere un token válido", "timestamp": "2026-11-30T02:37:20Z" }""")))
     @GetMapping(value = "/dashboard", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> getDashboard(@RequestParam String userId) {
+    public ResponseEntity<Map<String, Object>> getDashboard(
+            @Parameter(hidden = true) @RequestAttribute(JwtAuthenticationFilter.USER_ID_ATTRIBUTE) String userId) {
         UserProgress progress = progressRepository.findByUserId(userId)
                 .orElse(new UserProgress(userId));
         return ResponseEntity.ok(Map.of(
