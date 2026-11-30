@@ -7,8 +7,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpMethod;
 
 import java.io.IOException;
+import java.net.URI;
 import java.time.Duration;
 import java.util.UUID;
 
@@ -62,8 +64,46 @@ class ProgressIdempotencyIT extends AbstractRabbitIT {
         assertThat(dashboard(other).get("totalSessions").asInt()).isZero();
     }
 
+    /** SB2-04: un userId en la query no permite leer el progreso de otro estudiante. */
+    @Test
+    void dashboard_shouldIgnoreAUserIdSentByTheClient() throws IOException {
+        String owner = "user-" + UUID.randomUUID();
+        String intruder = "user-" + UUID.randomUUID();
+
+        publishScoringCompleted("session-" + UUID.randomUUID(), owner, 90, 60);
+        awaitTotalSessions(owner, 1);
+
+        JsonNode response = rest.exchange("/v1/progress/dashboard?userId={user}", HttpMethod.GET,
+                TestTokens.bearer(TestTokens.forUser(intruder)), JsonNode.class, owner).getBody();
+
+        assertThat(response.get("userId").asText()).isEqualTo(intruder);
+        assertThat(response.get("totalSessions").asInt()).isZero();
+    }
+
+    @Test
+    void dashboard_withoutValidToken_shouldAnswer401() {
+        assertThat(rest.getForEntity("/v1/progress/dashboard", JsonNode.class).getStatusCode().value())
+                .isEqualTo(401);
+        assertThat(rest.exchange("/v1/progress/dashboard", HttpMethod.GET,
+                TestTokens.bearer(TestTokens.expiredForUser("user-1")), JsonNode.class).getStatusCode().value())
+                .isEqualTo(401);
+        assertThat(rest.exchange("/v1/progress/dashboard", HttpMethod.GET,
+                TestTokens.bearer(TestTokens.signedWithOtherSecret("user-1")), JsonNode.class).getStatusCode().value())
+                .isEqualTo(401);
+    }
+
+    /** Una ruta codificada se enruta igual en Spring MVC; también debe exigir token. */
+    @Test
+    void percentEncodedPath_shouldStillRequireAToken() {
+        URI encoded = URI.create(rest.getRootUri() + "/v1/%70rogress/dashboard");
+        assertThat(rest.getForEntity(encoded, JsonNode.class).getStatusCode().value()).isEqualTo(401);
+        assertThat(rest.getForEntity("/actuator/health", JsonNode.class).getStatusCode().value())
+                .as("el monitoreo sigue público").isEqualTo(200);
+    }
+
     private JsonNode dashboard(String userId) {
-        return rest.getForObject("/v1/progress/dashboard?userId={user}", JsonNode.class, userId);
+        return rest.exchange("/v1/progress/dashboard", HttpMethod.GET,
+                TestTokens.bearer(TestTokens.forUser(userId)), JsonNode.class).getBody();
     }
 
     private void awaitTotalSessions(String userId, int expected) {
