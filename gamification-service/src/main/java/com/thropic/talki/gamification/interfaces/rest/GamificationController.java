@@ -2,7 +2,9 @@ package com.thropic.talki.gamification.interfaces.rest;
 
 import com.thropic.talki.gamification.domain.model.UserStreak;
 import com.thropic.talki.gamification.infrastructure.persistence.UserStreakRepository;
+import com.thropic.talki.gamification.infrastructure.i18n.ApiMessages;
 import com.thropic.talki.gamification.infrastructure.security.JwtAuthenticationFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -33,11 +35,13 @@ public class GamificationController {
     @GetMapping("/streaks/{userId}")
     public ResponseEntity<Map<String, Object>> getStreaks(
             @PathVariable String userId,
-            @RequestAttribute(JwtAuthenticationFilter.USER_ID_ATTRIBUTE) String authenticatedUserId) {
+            @RequestAttribute(JwtAuthenticationFilter.USER_ID_ATTRIBUTE) String authenticatedUserId,
+            HttpServletRequest request) {
         if (!userId.equals(authenticatedUserId)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
                     "code", "FORBIDDEN",
-                    "message", "Solo puedes consultar tu propia racha",
+                    "message", ApiMessages.localized(request,
+                            "You can only view your own streak", "Solo puedes consultar tu propia racha"),
                     "timestamp", Instant.now().toString()));
         }
         return ResponseEntity.ok(streakOf(userId));

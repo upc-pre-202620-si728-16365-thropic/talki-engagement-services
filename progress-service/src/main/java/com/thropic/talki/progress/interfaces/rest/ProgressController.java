@@ -38,9 +38,10 @@ public class ProgressController {
                       "bestScore": 87,
                       "currentStreak": 1
                     }""")))
-    @ApiResponse(responseCode = "401", description = "Sin token, token inválido o vencido",
+    @ApiResponse(responseCode = "401", description = "Sin token, token inválido o vencido. El mensaje va en inglés "
+            + "por defecto y en español con Accept-Language: es.",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, examples = @ExampleObject("""
-                    { "code": "UNAUTHENTICATED", "message": "Se requiere un token válido", "timestamp": "2026-11-30T02:37:20Z" }""")))
+                    { "code": "UNAUTHENTICATED", "message": "A valid token is required", "timestamp": "2026-11-30T02:37:20Z" }""")))
     @GetMapping(value = "/dashboard", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> getDashboard(
             @Parameter(hidden = true) @RequestAttribute(JwtAuthenticationFilter.USER_ID_ATTRIBUTE) String userId) {

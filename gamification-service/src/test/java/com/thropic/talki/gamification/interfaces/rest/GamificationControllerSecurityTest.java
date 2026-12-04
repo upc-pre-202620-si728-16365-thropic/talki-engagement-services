@@ -64,7 +64,31 @@ class GamificationControllerSecurityTest {
                         .header("Authorization", "Bearer " + TestTokens.forUser("7")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.message").value("You can only view your own streak"))
                 .andExpect(jsonPath("$.currentStreak").doesNotExist());
+    }
+
+    /** SB2-03-A: mismo code, mensaje en español si el cliente lo pide. */
+    @Test
+    void streaksOfAnotherUser_withSpanishAcceptLanguage_shouldAnswer403InSpanish() throws Exception {
+        mvc.perform(get("/v1/gamification/streaks/42")
+                        .header("Accept-Language", "es-PE")
+                        .header("Authorization", "Bearer " + TestTokens.forUser("7")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.message").value("Solo puedes consultar tu propia racha"));
+    }
+
+    @Test
+    void withoutToken_shouldAnswer401InEnglishByDefaultAndInSpanishOnRequest() throws Exception {
+        mvc.perform(get("/v1/gamification/streaks/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+                .andExpect(jsonPath("$.message").value("A valid token is required"));
+        mvc.perform(get("/v1/gamification/streaks/me").header("Accept-Language", "es"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+                .andExpect(jsonPath("$.message").value("Se requiere un token válido"));
     }
 
     @Test
