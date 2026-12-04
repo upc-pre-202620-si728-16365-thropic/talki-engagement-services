@@ -9,6 +9,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import com.thropic.talki.progress.infrastructure.i18n.ApiMessages;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -69,7 +70,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         String header = request.getHeader("Authorization");
         if (header == null || !header.startsWith("Bearer ")) {
-            reject(response);
+            reject(request, response);
             return;
         }
         try {
@@ -80,24 +81,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     .getBody();
             Object userId = claims.get("userId");
             if (userId == null || userId.toString().isBlank()) {
-                reject(response);
+                reject(request, response);
                 return;
             }
             request.setAttribute(USER_ID_ATTRIBUTE, userId.toString());
             filterChain.doFilter(request, response);
         } catch (JwtException | IllegalArgumentException e) {
             log.warn("JWT rechazado para {} {}: {}", request.getMethod(), request.getRequestURI(), e.getMessage());
-            reject(response);
+            reject(request, response);
         }
     }
 
-    private void reject(HttpServletResponse response) throws IOException {
+    private void reject(HttpServletRequest request, HttpServletResponse response) throws IOException {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("code", "UNAUTHENTICATED");
-        body.put("message", "Se requiere un token válido");
+        body.put("message", ApiMessages.tokenRequired(request));
         body.put("timestamp", Instant.now().toString());
         objectMapper.writeValue(response.getWriter(), body);
     }
